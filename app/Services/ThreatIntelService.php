@@ -667,21 +667,11 @@ class ThreatIntelService
     {
         $ignoredIpIds = $this->ignoredIpIds();
         $countryIpIds = $countryCode ? $this->countryIpIds($countryCode) : null;
-        $count = 0;
 
-        CowrieSession::has('commands')
+        return CowrieSession::where('is_interesting', true)
             ->whereNotIn('ip_id', $ignoredIpIds)
             ->when($countryIpIds !== null, fn ($q) => $q->whereIn('ip_id', $countryIpIds))
-            ->with(['commands:cowrie_session_id,input'])
-            ->select('id')
-            ->each(function ($session) use (&$count) {
-                $commands = $session->commands->pluck('input')->filter(fn ($c) => $c !== '')->values()->all();
-                if ($this->sessionIsInteresting($commands)) {
-                    $count++;
-                }
-            });
-
-        return $count;
+            ->count();
     }
 
     /**
@@ -693,21 +683,16 @@ class ThreatIntelService
         $countryIpIds = $countryCode ? $this->countryIpIds($countryCode) : null;
         $results = [];
 
-        CowrieSession::has('commands')
+        CowrieSession::where('is_interesting', true)
             ->whereNotIn('ip_id', $ignoredIpIds)
             ->when($countryIpIds !== null, fn ($q) => $q->whereIn('ip_id', $countryIpIds))
             ->with(['ip', 'login', 'commands'])
             ->orderByDesc('started_at')
-            ->each(function ($s) use (&$results, $limit) {
-                if (count($results) >= $limit) {
-                    return false;
-                }
+            ->limit($limit)
+            ->get()
+            ->each(function ($s) use (&$results) {
 
                 $rawCommands = $s->commands->pluck('input')->filter(fn ($c) => $c !== '')->values()->all();
-
-                if (! $this->sessionIsInteresting($rawCommands)) {
-                    return true;
-                }
 
                 $tags = $this->detectTags($rawCommands);
 
@@ -794,22 +779,6 @@ class ThreatIntelService
     {
         foreach (self::FINGERPRINT_PATTERNS as $pattern) {
             if (preg_match($pattern, $command)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /** @param array<int, string> $commands */
-    private function sessionIsInteresting(array $commands): bool
-    {
-        if (empty($commands)) {
-            return false;
-        }
-
-        foreach ($commands as $cmd) {
-            if (! $this->isFingerprinting($cmd)) {
                 return true;
             }
         }
