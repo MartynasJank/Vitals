@@ -181,11 +181,15 @@ class SiteService
             ->get()
             ->keyBy('url');
 
-        $recent = SiteCheck::whereIn('url', $urls)
-            ->orderByDesc('checked_at')
-            ->get(['url', 'status'])
-            ->groupBy('url')
-            ->map(fn ($g) => $g->take(20)->reverse()->values()->pluck('status')->all());
+        $recent = collect($urls)->unique()->mapWithKeys(fn (string $url): array => [
+            $url => SiteCheck::where('url', $url)
+                ->orderByDesc('checked_at')
+                ->limit(20)
+                ->pluck('status')
+                ->reverse()
+                ->values()
+                ->all(),
+        ]);
 
         $p95 = SiteCheck::whereIn('url', $urls)
             ->where('checked_at', '>=', $since)
