@@ -18,9 +18,6 @@ server {
      }
 
     location ~ \.php$ {
-        limit_req zone=moviepicker_visitor burst=12 nodelay;
-        limit_req zone=moviepicker_catalog burst=24 nodelay;
-        limit_req_status 429;
         fastcgi_pass unix:/run/php/php8.4-fpm-moviepicker-v2.sock;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         include fastcgi_params;
