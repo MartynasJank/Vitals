@@ -1,0 +1,39 @@
+server {
+    listen 80;
+    listen 443 ssl;
+    server_name vitals.martybuilds.dev;
+    root /var/www/vitals/public;
+    index index.php;
+
+    ssl_certificate /etc/ssl/certs/ssl-cert-snakeoil.pem;
+    ssl_certificate_key /etc/ssl/private/ssl-cert-snakeoil.key;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass unix:/run/php/php8.4-fpm-vitals.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.ht {
+        deny all;
+    }
+    
+    location /nginx_status {
+          stub_status;
+          allow 127.0.0.1;
+          deny all;
+      }
+
+      location /fpm-status {
+          fastcgi_pass unix:/run/php/php8.4-fpm-vitals.sock;
+          fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+          include fastcgi_params;
+          allow 127.0.0.1;
+          deny all;
+      }
+
+}
