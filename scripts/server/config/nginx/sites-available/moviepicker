@@ -1,0 +1,42 @@
+server {
+    listen 80;
+    listen 443 ssl;
+    server_name moviepicker.martybuilds.dev;
+    root /var/www/moviepicker/public;
+    index index.php;
+
+    ssl_certificate /etc/ssl/certs/ssl-cert-snakeoil.pem;
+    ssl_certificate_key /etc/ssl/private/ssl-cert-snakeoil.key;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location /build/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+     }
+
+    location ~ \.php$ {
+        limit_req zone=moviepicker_visitor burst=12 nodelay;
+        limit_req zone=moviepicker_catalog burst=24 nodelay;
+        limit_req_status 429;
+        fastcgi_pass unix:/run/php/php8.4-fpm-moviepicker-v2.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.ht {
+        deny all;
+    }
+
+    location /app {
+      proxy_pass http://127.0.0.1:8080;
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection "Upgrade";
+      proxy_set_header Host $host;
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_read_timeout 60s;
+  }
+}

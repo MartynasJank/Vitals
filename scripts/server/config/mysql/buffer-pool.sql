@@ -1,0 +1,1 @@
+SET PERSIST innodb_buffer_pool_size = 1073741824;
