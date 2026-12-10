@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Services\HoneypotSummaryService;
 use App\Services\SecurityService;
 use App\Services\ThreatIntelService;
 use Illuminate\View\View;
@@ -55,19 +56,16 @@ class Honeypot extends Component
         try {
             $service = app(ThreatIntelService::class);
             $country = $this->countryFilter ?: null;
-            $this->stats = $service->getCowrieStats($country);
+            foreach (app(HoneypotSummaryService::class)->get($country) as $property => $value) {
+                $this->{$property} = $value;
+            }
             $sessions = $service->getRecentCowrieSessions(limit: $this->loginsOnly ? 100 : 20, countryCode: $country);
             if ($this->loginsOnly) {
                 $sessions = array_values(array_filter($sessions, fn ($s) => ! empty($s['username'])));
                 $sessions = array_slice($sessions, 0, 20);
             }
             $this->recentSessions = $sessions;
-            $this->topCredentials = $service->getTopCredentials(countryCode: $country);
-            $this->topCommands = $service->getTopCowrieCommands(countryCode: $country);
-            $this->topDownloads = $service->getTopCowrieDownloads(countryCode: $country);
             $this->interestingSessions = $service->getInterestingSessions(countryCode: $country);
-            $this->topUsernames = $service->getTopUsernames(countryCode: $country);
-            $this->topPasswords = $service->getTopPasswords(countryCode: $country);
         } catch (\Exception) {
         }
     }
