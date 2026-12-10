@@ -25,6 +25,14 @@
         </div>
     </div>
 
+    <div role="status" class="mb-4 text-xs text-gray-500">
+        @if($refreshedAt)
+            Summary updated {{ \Carbon\Carbon::parse($refreshedAt)->diffForHumans() }}. Refreshes in the background.
+        @else
+            Preparing this summary. Results will appear automatically when ready; this can take a few minutes.
+        @endif
+    </div>
+
     {{-- Chart data element — updated by Livewire on each render --}}
     <div id="threatChartData"
          data-volume="{{ json_encode($attackVolume) }}"
@@ -42,16 +50,15 @@
     <div class="bg-gray-900 border border-gray-800 rounded-lg p-5 mb-4">
         <p class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-4">Attack Volume</p>
         @if(empty($attackVolume))
-            <p class="text-sm text-gray-600 font-mono">No data yet — run <span class="text-gray-500">vitals:enrich-ip</span> or wait for Fail2ban events</p>
-        @else
-            <div class="h-40" wire:ignore>
-                <canvas id="volumeChart"></canvas>
-            </div>
-            <div class="flex items-center gap-4 mt-3">
-                <span class="flex items-center gap-1.5 text-xs text-gray-500"><span class="w-3 h-0.5 bg-red-400 inline-block"></span>SSH</span>
-                <span class="flex items-center gap-1.5 text-xs text-gray-500"><span class="w-3 h-0.5 bg-amber-400 inline-block"></span>Nginx</span>
-            </div>
+            <p class="text-sm text-gray-600 font-mono">{{ $refreshedAt ? 'No attacks in this period' : 'Waiting for summary' }}</p>
         @endif
+        <div class="h-40" wire:ignore>
+            <canvas id="volumeChart"></canvas>
+        </div>
+        <div class="flex items-center gap-4 mt-3">
+            <span class="flex items-center gap-1.5 text-xs text-gray-500"><span class="w-3 h-0.5 bg-red-400 inline-block"></span>SSH</span>
+            <span class="flex items-center gap-1.5 text-xs text-gray-500"><span class="w-3 h-0.5 bg-amber-400 inline-block"></span>Nginx</span>
+        </div>
     </div>
 
     {{-- Heatmap + Stat cards row --}}
@@ -60,11 +67,10 @@
             <p class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-4">Attacks by Hour of Day</p>
             @if(array_sum($attackHeatmap) === 0)
                 <p class="text-sm text-gray-600 font-mono">No data yet</p>
-            @else
-                <div class="h-28" wire:ignore>
-                    <canvas id="heatmapChart"></canvas>
-                </div>
             @endif
+            <div class="h-28" wire:ignore>
+                <canvas id="heatmapChart"></canvas>
+            </div>
         </div>
 
         <div class="space-y-4">
@@ -126,11 +132,10 @@
         </div>
         @if(empty($attackOrigins))
             <div class="p-5">
-                <p class="text-sm text-gray-600 font-mono">No geo data yet — IPs will be plotted as they are enriched</p>
+                <p class="text-sm text-gray-600 font-mono">{{ $refreshedAt ? 'No location data available' : 'Waiting for summary' }}</p>
             </div>
-        @else
-            <div id="originsMap" class="h-[300px] sm:h-[500px]" wire:ignore></div>
         @endif
+        <div id="originsMap" class="h-[300px] sm:h-[500px]" wire:ignore></div>
     </div>
 
     {{-- Countries + ISPs + Orgs + ASNs --}}
@@ -139,44 +144,40 @@
             <p class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-4">Top Source Countries</p>
             @if(empty($topCountries))
                 <p class="text-sm text-gray-600 font-mono">No data yet</p>
-            @else
-                <div class="h-72" wire:ignore>
-                    <canvas id="countriesChart"></canvas>
-                </div>
             @endif
+            <div class="h-72" wire:ignore>
+                <canvas id="countriesChart"></canvas>
+            </div>
         </div>
 
         <div class="bg-gray-900 border border-gray-800 rounded-lg p-5">
             <p class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-4">Top ASNs</p>
             @if(empty($topAsns))
                 <p class="text-sm text-gray-600 font-mono">No data yet</p>
-            @else
-                <div class="h-72" wire:ignore>
-                    <canvas id="asnsChart"></canvas>
-                </div>
             @endif
+            <div class="h-72" wire:ignore>
+                <canvas id="asnsChart"></canvas>
+            </div>
         </div>
 
         <div class="bg-gray-900 border border-gray-800 rounded-lg p-5">
             <p class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-4">Top ISPs</p>
             @if(empty($topIsps))
                 <p class="text-sm text-gray-600 font-mono">No data yet</p>
-            @else
-                <div class="h-72" wire:ignore>
-                    <canvas id="ispsChart"></canvas>
-                </div>
             @endif
+            <div class="h-72" wire:ignore>
+                <canvas id="ispsChart"></canvas>
+            </div>
         </div>
 
         <div class="bg-gray-900 border border-gray-800 rounded-lg p-5">
             <p class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-4">Top Orgs</p>
             @if(empty($topOrgs))
                 <p class="text-sm text-gray-600 font-mono">No data yet</p>
-            @else
-                <div class="h-72" wire:ignore>
-                    <canvas id="orgsChart"></canvas>
-                </div>
             @endif
+            <div class="h-72" wire:ignore>
+                <canvas id="orgsChart"></canvas>
+            </div>
         </div>
     </div>
 
@@ -199,7 +200,7 @@
                             <span class="text-sm font-mono font-bold text-amber-400">{{ number_format($row['count']) }}</span>
                         </div>
                         <div class="ml-8 h-1 bg-gray-800 rounded-full overflow-hidden">
-                            <div class="h-full bg-amber-500/50 rounded-full" style="width: {{ round($row['count'] / $maxVhost * 100) }}%"></div>
+                        <div class="h-full bg-amber-500/50 rounded-full" style="width: {{ round($row['count'] / $maxVhost * 100) }}%"></div>
                         </div>
                     </div>
                 @endforeach

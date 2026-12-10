@@ -12,7 +12,7 @@ class SchedulerOverlapTest extends TestCase
         $events = app(Schedule::class)->events();
         $this->assertSame('vitals:heartbeat', $events[0]->description);
         $commands = array_filter($events, fn ($event) => $event->command !== null);
-        $this->assertCount(7, $commands);
+        $this->assertCount(8, $commands);
 
         foreach ($commands as $event) {
             $this->assertTrue($event->withoutOverlapping);

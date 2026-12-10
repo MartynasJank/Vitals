@@ -2,7 +2,7 @@
 
 namespace App\Livewire;
 
-use App\Services\ThreatIntelService;
+use App\Services\ThreatIntelSnapshotService;
 use Illuminate\View\View;
 use Livewire\Attributes\Poll;
 use Livewire\Component;
@@ -57,40 +57,32 @@ class ThreatIntel extends Component
     /** @var array<int, array{vhost: string, count: int}> */
     public array $topVhosts = [];
 
+    public ?string $refreshedAt = null;
+
     public function mount(): void
     {
-        $this->availableCountries = app(ThreatIntelService::class)->getDistinctCountries();
         $this->loadData();
     }
 
-    #[Poll('60s')]
+    #[Poll('10s')]
     public function loadData(): void
     {
-        try {
-            $service = app(ThreatIntelService::class);
-            $country = $this->countryFilter ?: null;
-
-            $this->attackVolume = $service->getAttackVolumeOverTime($this->timeRange, $country);
-            $this->topCountries = $service->getTopSourceCountries();
-            $this->topIsps = $service->getTopIsps(countryCode: $country);
-            $this->topOrgs = $service->getTopOrgs(countryCode: $country);
-            $this->topReferers = $service->getTopReferers(countryCode: $country);
-            $this->topUsernames = $service->getTopSshUsernames(countryCode: $country);
-            $this->topPaths = $service->getTopNginxPaths(countryCode: $country);
-            $this->repeatOffenderRate = $service->getRepeatOffenderRate($country);
-            $this->crossSourceIps = $service->getCrossSourceIps($country);
-            $this->attackHeatmap = $service->getAttackHeatmap($this->timeRange, $country);
-            $this->attackOrigins = $service->getAttackOrigins();
-            $this->anonymiserBreakdown = $service->getAnonymiserBreakdown($country);
-            $this->topAsns = $service->getTopAsns(countryCode: $country);
-            $this->topVhosts = $service->getTopTargetedVhosts($this->timeRange, $country);
-        } catch (\Exception) {
-            // Degrade gracefully if the threat DB is not yet configured
+        $snapshot = app(ThreatIntelSnapshotService::class)->request($this->timeRange, $this->countryFilter ?: null);
+        $defaults = get_class_vars(self::class);
+        foreach (['availableCountries', 'attackVolume', 'topCountries', 'topIsps', 'topOrgs',
+            'topReferers', 'topUsernames', 'topPaths', 'repeatOffenderRate', 'crossSourceIps',
+            'attackHeatmap', 'attackOrigins', 'anonymiserBreakdown', 'topAsns', 'topVhosts'] as $property) {
+            $this->{$property} = $snapshot->payload[$property] ?? $defaults[$property];
         }
+        if ($this->availableCountries === [] && $this->countryFilter !== '') {
+            $this->availableCountries = app(ThreatIntelSnapshotService::class)->request()->payload['availableCountries'] ?? [];
+        }
+        $this->refreshedAt = $snapshot->refreshed_at?->toIso8601String();
     }
 
     public function setRange(string $range): void
     {
+        abort_unless(in_array($range, ['24h', '7d', '30d'], true), 422);
         $this->timeRange = $range;
         $this->loadData();
     }
