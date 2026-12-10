@@ -5,7 +5,14 @@
         <h1 class="text-xl font-bold text-gray-100 font-mono">{{ $vhost }}</h1>
     </div>
 
-    @if($totalHits === 0)
+    @if($refreshedAt)
+        <p class="mb-4 text-xs text-gray-500">Summary updated {{ \Carbon\Carbon::parse($refreshedAt)->diffForHumans() }}. Refreshes in the background.</p>
+    @endif
+    @if($preparing)
+        <div wire:poll.10s="checkSummary" role="status" class="p-8 text-sm text-gray-500">
+            Preparing this detail summary. Results will appear automatically; this can take a few minutes.
+        </div>
+    @elseif($totalHits === 0)
         <div class="bg-gray-900 border border-gray-800 rounded-lg p-8 text-center">
             <p class="text-gray-500 font-mono text-sm">No hits recorded for this host.</p>
         </div>
