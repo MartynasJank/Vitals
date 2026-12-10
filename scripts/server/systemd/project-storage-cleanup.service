@@ -1,0 +1,8 @@
+[Unit]
+Description=Remove expired Laravel cache and old application logs
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/project-storage-cleanup --apply
+Nice=15
+IOSchedulingClass=idle
+RuntimeMaxSec=3600
