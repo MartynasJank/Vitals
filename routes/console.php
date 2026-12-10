@@ -11,6 +11,8 @@ Schedule::call(fn () => cache()->put('vitals_scheduler_last_run', time(), 3600))
     ->everyMinute()
     ->name('vitals:heartbeat');
 
+Schedule::command('vitals:refresh-threat-details')->everyMinute()->withoutOverlapping(60)->runInBackground();
+
 Schedule::command('vitals:refresh-threat-intel')->everyMinute()->withoutOverlapping(60)->runInBackground();
 
 Schedule::command('vitals:snapshot')->everyFiveMinutes()->withoutOverlapping();

@@ -2,12 +2,14 @@
 
 namespace App\Livewire;
 
-use App\Services\ThreatIntelService;
+use App\Services\ThreatDetailSnapshotService;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class VhostDetail extends Component
 {
+    #[Locked]
     public string $vhost = '';
 
     public int $totalHits = 0;
@@ -30,12 +32,21 @@ class VhostDetail extends Component
     /** @var array<int, int> */
     public array $activityByHour = [];
 
+    public bool $preparing = false;
+
+    public ?string $refreshedAt = null;
+
     public function mount(string $vhost): void
     {
         $this->vhost = $vhost;
-
-        $data = app(ThreatIntelService::class)->getVhostProfile($vhost);
-
+        $service = app(ThreatDetailSnapshotService::class);
+        $snapshot = $service->request('vhost', $vhost);
+        $data = $service->data($snapshot);
+        $this->refreshedAt = $snapshot->refreshed_at?->toIso8601String();
+        $this->preparing = $data === null;
+        if ($data === null) {
+            return;
+        }
         $this->totalHits = $data['total_hits'];
         $this->uniqueIps = $data['unique_ips'];
         $this->firstHit = $data['first_hit'];
@@ -44,6 +55,13 @@ class VhostDetail extends Component
         $this->topPaths = $data['top_paths'];
         $this->topIps = $data['top_ips'];
         $this->activityByHour = $data['activity_by_hour'];
+    }
+
+    public function checkSummary(): void
+    {
+        if (app(ThreatDetailSnapshotService::class)->request('vhost', $this->vhost)->payload !== null) {
+            $this->redirectRoute('threat-intel.vhost', ['vhost' => $this->vhost], navigate: true);
+        }
     }
 
     public function render(): View
