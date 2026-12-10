@@ -25,10 +25,20 @@ class Sites extends Component
 
     public function mount(): void
     {
-        $this->check();
+        $this->loadSites();
     }
 
     #[Poll('5m')]
+    public function loadSites(): void
+    {
+        $this->sites = app(SiteService::class)->getStoredSites();
+        $this->refreshStats();
+
+        if ($this->selectedSite) {
+            $this->loadSiteDetail($this->selectedSite);
+        }
+    }
+
     public function check(): void
     {
         $service = app(SiteService::class);

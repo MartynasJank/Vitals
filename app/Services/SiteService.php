@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\SiteCheck;
 use Carbon\Carbon;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 
 class SiteService
 {
@@ -52,6 +54,34 @@ class SiteService
         return $sites;
     }
 
+    /** @return array<int, array<string, mixed>> */
+    public function getStoredSites(): array
+    {
+        $sites = $this->discoverSites();
+        $urls = array_column($sites, 'url');
+        $latest = SiteCheck::whereIn('url', $urls)
+            ->whereIn('id', function ($query) use ($urls) {
+                $query->selectRaw('MAX(id)')->from('site_checks')->whereIn('url', $urls)->groupBy('url');
+            })
+            ->get()
+            ->keyBy('url');
+
+        return array_map(function (array $site) use ($latest) {
+            $check = $latest->get($site['url']);
+            $details = Cache::get('site_details:'.sha1($site['url']), []);
+            $domain = parse_url($site['url'], PHP_URL_HOST);
+
+            return array_merge($site, [
+                'status' => $check?->status ?? 'unknown',
+                'status_code' => $check?->status_code,
+                'response_ms' => $check?->response_ms,
+                'ssl_days' => Cache::get("ssl_expiry_{$domain}"),
+                'security_headers' => $details['security_headers'] ?? null,
+                'redirects_to_https' => $details['redirects_to_https'] ?? null,
+            ]);
+        }, $sites);
+    }
+
     public function getSslExpiry(string $domain): ?int
     {
         if (! preg_match('/^[a-zA-Z0-9.\-]+$/', $domain)) {
@@ -59,10 +89,16 @@ class SiteService
         }
 
         return Cache::remember("ssl_expiry_{$domain}", 3600, function () use ($domain) {
-            $output = shell_exec(
-                'echo | openssl s_client -connect '.escapeshellarg($domain.':443').
-                ' -servername '.escapeshellarg($domain).' 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null'
-            );
+            try {
+                $result = Process::timeout(5)->run(
+                    'echo | openssl s_client -connect '.escapeshellarg($domain.':443').
+                    ' -servername '.escapeshellarg($domain).' 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null'
+                );
+            } catch (ProcessTimedOutException) {
+                return null;
+            }
+
+            $output = $result->successful() ? $result->output() : null;
 
             if (! $output) {
                 return null;
@@ -229,6 +265,18 @@ class SiteService
      * @return array{url: string, status: string, status_code: int|null, response_ms: int|null, security_headers: array{hsts: bool, xcto: bool, xfo: bool, csp: bool}|null, redirects_to_https: bool|null}
      */
     public function checkSite(string $url): array
+    {
+        $result = $this->performSiteCheck($url);
+        Cache::put('site_details:'.sha1($url), [
+            'security_headers' => $result['security_headers'],
+            'redirects_to_https' => $result['redirects_to_https'],
+        ], 86400);
+
+        return $result;
+    }
+
+    /** @return array<string, mixed> */
+    private function performSiteCheck(string $url): array
     {
         $start = hrtime(true);
 

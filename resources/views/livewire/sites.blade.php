@@ -30,7 +30,7 @@
                     <div wire:click="selectSite('{{ $site['url'] }}')"
                          class="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-4 hover:bg-gray-800/30 transition-colors cursor-pointer">
                         <div class="flex items-center gap-3 min-w-0">
-                            <span class="w-2 h-2 rounded-full flex-shrink-0 {{ $site['status'] === 'up' ? 'bg-green-400' : 'bg-red-500' }}"></span>
+                            <span class="w-2 h-2 rounded-full flex-shrink-0 {{ $site['status'] === 'up' ? 'bg-green-400' : ($site['status'] === 'down' ? 'bg-red-500' : 'bg-gray-500') }}"></span>
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <p class="text-sm font-medium text-gray-100">{{ $site['name'] }}</p>
@@ -71,7 +71,7 @@
                         <div class="flex items-center gap-4 sm:gap-6 flex-shrink-0">
                             <div class="text-right">
                                 <p class="text-xs text-gray-500">Status</p>
-                                <p class="text-sm font-medium {{ $site['status'] === 'up' ? 'text-green-400' : 'text-red-400' }}">
+                                <p class="text-sm font-medium {{ $site['status'] === 'up' ? 'text-green-400' : ($site['status'] === 'down' ? 'text-red-400' : 'text-gray-500') }}">
                                     {{ strtoupper($site['status']) }}
                                     @if($site['status_code'])
                                         <span class="text-gray-500 font-normal ml-1 hidden sm:inline">({{ $site['status_code'] }})</span>

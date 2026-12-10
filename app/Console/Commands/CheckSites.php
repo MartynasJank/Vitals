@@ -26,6 +26,8 @@ class CheckSites extends Command
                 'checked_at' => now(),
             ]);
 
+            $service->getSslExpiry(parse_url($site['url'], PHP_URL_HOST));
+
             $this->line("{$site['name']}: {$result['status']}");
         }
 
