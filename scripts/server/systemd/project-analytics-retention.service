@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep only 30 days of request analytics, preserving honeypot evidence
+After=mysql.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/project-analytics-retention --apply --max-seconds 1500
+Nice=15
+IOSchedulingClass=idle
+RuntimeMaxSec=1800

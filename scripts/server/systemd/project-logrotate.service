@@ -1,0 +1,7 @@
+[Unit]
+Description=Rotate project application logs using bounded retention
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/logrotate /etc/logrotate.d/project-applications
+Nice=15
+IOSchedulingClass=idle

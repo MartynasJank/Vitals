@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily expired project cache cleanup
+[Timer]
+OnCalendar=*-*-* 02:20:00 UTC
+Persistent=true
+RandomizedDelaySec=600
+[Install]
+WantedBy=timers.target
