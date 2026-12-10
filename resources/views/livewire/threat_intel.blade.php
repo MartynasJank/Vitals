@@ -25,13 +25,11 @@
         </div>
     </div>
 
-    <div role="status" class="mb-4 text-xs text-gray-500">
-        @if($refreshedAt)
-            Summary updated {{ \Carbon\Carbon::parse($refreshedAt)->diffForHumans() }}. Refreshes in the background.
-        @else
-            Preparing this summary. Results will appear automatically when ready; this can take a few minutes.
-        @endif
-    </div>
+    @if($refreshedAt)
+        <p class="mb-4 text-xs text-gray-500">Summary updated {{ \Carbon\Carbon::parse($refreshedAt)->diffForHumans() }}. Refreshes in the background.</p>
+    @else
+        <x-summary-loading />
+    @endif
 
     {{-- Chart data element — updated by Livewire on each render --}}
     <div id="threatChartData"
