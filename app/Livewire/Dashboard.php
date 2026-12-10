@@ -10,6 +10,7 @@ use App\Models\SiteCheck;
 use App\Services\ServerService;
 use App\Services\SystemServiceManager;
 use App\Services\ThreatIntelService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 use Livewire\Attributes\Poll;
 use Livewire\Component;
@@ -106,7 +107,7 @@ class Dashboard extends Component
             ])
             ->all();
 
-        $this->services = collect(app(SystemServiceManager::class)->getAll())
+        $this->services = collect(Cache::remember('dashboard:service-summary', 10, fn () => app(SystemServiceManager::class)->getSummary()))
             ->map(fn ($s) => ['label' => $s['label'], 'running' => $s['running'], 'restarting' => $s['restarting']])
             ->values()
             ->all();
@@ -114,23 +115,26 @@ class Dashboard extends Component
         $this->alerts = $this->computeAlerts();
 
         try {
-            $threatIntel = app(ThreatIntelService::class);
-            $this->attacksLast24h = $threatIntel->getTotalAttacksLast24h();
-            $this->attacksLastHour = $threatIntel->getTotalAttacksLastHour();
-        } catch (\Exception) {
-            $this->attacksLast24h = 0;
-            $this->attacksLastHour = 0;
-        }
+            $summary = Cache::remember($this->threatCacheKey('summary'), 60, function () {
+                $threatIntel = app(ThreatIntelService::class);
+                $since = now()->subHours(24);
 
-        try {
-            $since = now()->subHours(24);
-            $this->honeypotSummary = [
-                'sessions_24h' => CowrieSession::where('started_at', '>=', $since)->count(),
-                'commands_24h' => CowrieCommand::where('timestamp', '>=', $since)->count(),
-                'downloads_24h' => CowrieDownload::where('timestamp', '>=', $since)->count(),
-            ];
+                return [
+                    'attacks_24h' => $threatIntel->getTotalAttacksLast24h(),
+                    'attacks_1h' => $threatIntel->getTotalAttacksLastHour(),
+                    'honeypot' => [
+                        'sessions_24h' => CowrieSession::where('started_at', '>=', $since)->count(),
+                        'commands_24h' => CowrieCommand::where('timestamp', '>=', $since)->count(),
+                        'downloads_24h' => CowrieDownload::where('timestamp', '>=', $since)->count(),
+                    ],
+                ];
+            });
+
+            $this->attacksLast24h = $summary['attacks_24h'];
+            $this->attacksLastHour = $summary['attacks_1h'];
+            $this->honeypotSummary = $summary['honeypot'];
         } catch (\Exception) {
-            // keep defaults
+            // Keep the previous values until the next successful refresh.
         }
 
         $this->dispatch('dashboard-refreshed');
@@ -159,8 +163,7 @@ class Dashboard extends Component
 
     public function render(): View
     {
-        $snapshots = ResourceSnapshot::orderBy('recorded_at')
-            ->latest('recorded_at')
+        $snapshots = ResourceSnapshot::latest('recorded_at')
             ->limit(60)
             ->get()
             ->reverse()
@@ -168,7 +171,7 @@ class Dashboard extends Component
 
         $attackVolume = [];
         try {
-            $raw = app(ThreatIntelService::class)->getAttackVolumeOverTime('24h');
+            $raw = Cache::remember($this->threatCacheKey('volume'), 60, fn () => app(ThreatIntelService::class)->getAttackVolumeOverTime('24h'));
             $byLabel = collect($raw)->keyBy('label');
 
             for ($i = 23; $i >= 0; $i--) {
@@ -199,6 +202,11 @@ class Dashboard extends Component
             'labels' => $snapshots->map(fn ($s) => $s->recorded_at->format('H:i')),
             'attackVolume' => $attackVolume,
         ]);
+    }
+
+    private function threatCacheKey(string $section): string
+    {
+        return 'dashboard:'.$section.':'.sha1(json_encode(config('security.ignored_ips', [])));
     }
 
     /** @return array<int, array{level: string, message: string}> */

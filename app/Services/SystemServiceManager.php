@@ -32,7 +32,7 @@ class SystemServiceManager
     /**
      * @return array<string, array{label: string, running: bool, restarting: bool, uptime: string|null, memory: string|null}>
      */
-    public function getAll(): array
+    public function getSummary(): array
     {
         $result = [];
 
@@ -45,15 +45,26 @@ class SystemServiceManager
                 $restarting = false;
             }
 
-            $result[$service] = array_merge(['label' => $label, 'restarting' => $restarting], $status, $this->getExtra($service));
+            $result[$service] = array_merge(['label' => $label, 'restarting' => $restarting], $status);
         }
 
         foreach ($this->processServices as $key => $config) {
             $result[$key] = array_merge(
                 ['label' => $config['label'], 'restarting' => false],
-                $this->getProcessStatus($config['process_pattern']),
-                $this->getExtra($key)
+                $this->getProcessStatus($config['process_pattern'])
             );
+        }
+
+        return $result;
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    public function getAll(): array
+    {
+        $result = $this->getSummary();
+
+        foreach ($result as $key => $status) {
+            $result[$key] = array_merge($status, $this->getExtra($key));
         }
 
         $nginxStats = $this->getNginxStats();
