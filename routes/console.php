@@ -7,13 +7,17 @@ use App\Models\SiteCheck;
 use App\Models\SshAttempt;
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('vitals:snapshot')->everyFiveMinutes();
-Schedule::command('vitals:check-sites')->everyFiveMinutes();
-Schedule::command('vitals:parse-nginx-logs')->everyFiveMinutes();
-Schedule::command('vitals:parse-ssh-logs')->everyFiveMinutes();
-Schedule::command('vitals:parse-cowrie-logs')->hourly();
-Schedule::command('malware:scan-downloads')->everyFiveMinutes();
-Schedule::command('malware:fetch-vt')->everyThirtyMinutes();
+Schedule::call(fn () => cache()->put('vitals_scheduler_last_run', time(), 3600))
+    ->everyMinute()
+    ->name('vitals:heartbeat');
+
+Schedule::command('vitals:snapshot')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('vitals:check-sites')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('vitals:parse-nginx-logs')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('vitals:parse-ssh-logs')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('vitals:parse-cowrie-logs')->hourly()->withoutOverlapping();
+Schedule::command('malware:scan-downloads')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('malware:fetch-vt')->everyThirtyMinutes()->withoutOverlapping()->runInBackground();
 
 Schedule::call(fn () => SshAttempt::where('timestamp', '<', now()->subDays(90))->delete())
     ->daily()
@@ -34,7 +38,3 @@ Schedule::call(fn () => SiteCheck::where('checked_at', '<', now()->subDays(30))-
 Schedule::call(fn () => CowrieLogin::where('is_success', false)->where('timestamp', '<', now()->subDays(30))->delete())
     ->daily()
     ->name('cleanup:cowrie-logins');
-
-Schedule::call(fn () => cache()->put('vitals_scheduler_last_run', time(), 3600))
-    ->everyMinute()
-    ->name('vitals:heartbeat');
